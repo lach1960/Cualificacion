@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simulador PHVA — Modelo de Cualificación Académica (CACES)</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Top Institutional & Simulator Bar -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">PHVA</div>
+      <div class="brand-text">
+        <h1>Simulador del Modelo de Cualificación Académica — Posgrados Tecnológicos</h1>
+        <span>CACES · ICSCU / UAFTT · Flujos BPMN estilo Bizagi orientados al ciclo Planificar-Hacer-Verificar-Actuar</span>
+      </div>
+    </div>
+
+    <div class="topbar-controls">
+      <div class="control-chip">
+        <span>Escenario:</span>
+        <select id="presetSelect" title="Cargar escenario de simulación">
+          <option value="custom">Personalizado</option>
+          <option value="optimo">Institución Óptima (100%)</option>
+          <option value="brechas">Institución en Proceso (con Brechas)</option>
+          <option value="critico">Escenario Crítico (Requiere Actuar)</option>
+        </select>
+      </div>
+
+      <div class="control-chip">
+        <label class="toggle-pill" title="Activa el Anexo 1 para carreras tecnológicas de Artes">
+          <input type="checkbox" id="toggleArts" />
+          <span>Artes</span>
+        </label>
+        <span style="color:#475569;">|</span>
+        <label class="toggle-pill" title="Activa el Anexo 2 para programas en modalidad Online">
+          <input type="checkbox" id="toggleOnline" />
+          <span>Online</span>
+        </label>
+      </div>
+
+      <div class="global-score-pill" title="Utilidad promedio de desempeño institucional">
+        <div>
+          <div class="score-lbl">Cualificación Global</div>
+          <div class="score-val" id="globalScoreVal">0.0%</div>
+        </div>
+      </div>
+
+      <button class="btn btn-dark" id="btnExportJson" title="Exportar informe de simulación en JSON">Exportar</button>
+    </div>
+  </header>
+
+  <!-- Main 3-Column Workspace -->
+  <main class="workspace">
+    <!-- Left Sidebar: Criteria & Legends -->
+    <aside class="sidebar-left">
+      <div>
+        <div class="sidebar-section-title">Procesos y Criterios</div>
+        <div class="nav-list" id="criteriaNav"></div>
+      </div>
+
+      <div class="phva-legend-card">
+        <div class="sidebar-section-title" style="padding:0;margin-bottom:4px;">Ciclo PHVA (Carriles Bizagi)</div>
+        <div class="phva-row">
+          <div class="phva-badge" style="background:var(--phva-p);">P</div>
+          <div><strong>Planificar:</strong> Diagnósticos, normativa, PEDI/POA, PEA, líneas I+D.</div>
+        </div>
+        <div class="phva-row">
+          <div class="phva-badge" style="background:var(--phva-h);">H</div>
+          <div><strong>Hacer:</strong> Colectivos, docencia, publicaciones, I+D y centros.</div>
+        </div>
+        <div class="phva-row">
+          <div class="phva-badge" style="background:var(--phva-v);">V</div>
+          <div><strong>Verificar:</strong> SIIES, visita <em>in situ</em>, fórmulas y Anexo 3.</div>
+        </div>
+        <div class="phva-row">
+          <div class="phva-badge" style="background:var(--phva-a);">A</div>
+          <div><strong>Actuar:</strong> Acciones correctivas, mejora, estímulos y PEDI/POA.</div>
+        </div>
+      </div>
+
+      <div class="bpmn-legend-card">
+        <div class="sidebar-section-title" style="padding:0;margin-bottom:4px;">Notación BPMN (Bizagi)</div>
+        <div class="bpmn-legend-grid">
+          <div class="bpmn-legend-item">
+            <span style="display:inline-block;width:13px;height:13px;border-radius:50%;border:2px solid #10b981;background:#ecfdf5;"></span>
+            Evento Inicio
+          </div>
+          <div class="bpmn-legend-item">
+            <span style="display:inline-block;width:13px;height:13px;border-radius:50%;border:3px solid #dc2626;background:#fef2f2;"></span>
+            Evento Fin
+          </div>
+          <div class="bpmn-legend-item">
+            <span style="display:inline-block;width:16px;height:11px;border-radius:3px;border:1.5px solid #64748b;background:#fff;"></span>
+            Actividad PHVA
+          </div>
+          <div class="bpmn-legend-item">
+            <span style="display:inline-block;width:11px;height:11px;transform:rotate(45deg);border:1.5px solid #ca8a04;background:#fef9c3;margin:0 2px;"></span>
+            Compuerta (Decisión)
+          </div>
+          <div class="bpmn-legend-item">
+            <span style="display:inline-block;width:11px;height:13px;border:1.5px solid #2563eb;background:#fff;"></span>
+            Evidencia SIIES
+          </div>
+          <div class="bpmn-legend-item">
+            <span style="display:inline-block;width:11px;height:13px;border:1.5px solid #d97706;background:#fff;"></span>
+            Visita <em>in situ</em>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Center Stage: Bizagi Canvas + Matrix + Dashboard -->
+    <section class="center-stage">
+      <div class="stage-toolbar">
+        <div class="view-tabs">
+          <button class="view-tab active" data-view="diagram">Diagrama Bizagi PHVA</button>
+          <button class="view-tab" data-view="matrix">Indicadores y Fórmulas</button>
+          <button class="view-tab" data-view="dashboard">Tablero de Cumplimiento</button>
+        </div>
+
+        <div class="sim-controls" id="simToolbar">
+          <button class="btn btn-primary" id="btnSimPlay">▶ Simular Flujo</button>
+          <button class="btn" id="btnSimStep">⏭ Paso</button>
+          <button class="btn" id="btnSimReset">↺ Reiniciar</button>
+          <select id="simSpeed" class="btn" style="padding:5px 7px;" title="Velocidad de simulación">
+            <option value="1200">1x</option>
+            <option value="650">2x</option>
+          </select>
+        </div>
+
+        <div class="zoom-controls" id="zoomToolbar">
+          <button class="btn" id="btnZoomOut" title="Alejar">−</button>
+          <span class="zoom-label" id="zoomLevelLabel">100%</span>
+          <button class="btn" id="btnZoomIn" title="Acercar">+</button>
+          <button class="btn" id="btnZoomFit" title="Ajustar al área">Ajustar</button>
+        </div>
+      </div>
+
+      <!-- View 1: Bizagi BPMN Canvas -->
+      <div class="canvas-wrapper" id="viewDiagram">
+        <svg id="bpmnCanvas"></svg>
+
+        <div class="sim-banner" id="simBanner">
+          <div class="sim-banner-left">
+            <div class="sim-pulse-dot" id="simPulseDot"></div>
+            <div class="sim-banner-text" id="simBannerText">
+              Haz clic en cualquier actividad, compuerta o evidencia del diagrama para explorar su <strong>Estándar, Descripción, Elementos Fundamentales y Evidencias</strong>, o pulsa <strong>▶ Simular Flujo</strong> para recorrer el ciclo PHVA.
+            </div>
+          </div>
+          <div style="font-size:11px;color:#94a3b8;white-space:nowrap;" id="diagramTitleTag">Macroproceso PHVA</div>
+        </div>
+      </div>
+
+      <!-- View 2: Indicators & Formulas Matrix -->
+      <div class="alt-view" id="viewMatrix"></div>
+
+      <!-- View 3: Compliance & Gaps Dashboard -->
+      <div class="alt-view" id="viewDashboard"></div>
+    </section>
+
+    <!-- Right Inspector Drawer -->
+    <aside class="inspector-right">
+      <div class="inspector-header" id="inspectorHeader">
+        <div class="kicker">
+          <span class="pill pill-p">PHVA</span>
+          <span class="pill badge-cuasi">Inspector Interactivo</span>
+        </div>
+        <h2 id="inspectorTitle">Selecciona un elemento del flujo</h2>
+      </div>
+
+      <div class="inspector-tabs">
+        <button class="insp-tab active" data-tab="resumen">Estándar y Descripción</button>
+        <button class="insp-tab" data-tab="evaluacion">Simular / Valorar</button>
+        <button class="insp-tab" data-tab="evidencias">Evidencias</button>
+      </div>
+
+      <div class="inspector-body" id="inspectorBody"></div>
+    </aside>
+  </main>
+
+  <script src="data_model.js"></script>
+  <script src="bpmn_renderer.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
